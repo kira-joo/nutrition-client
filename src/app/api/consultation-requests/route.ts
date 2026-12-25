@@ -13,7 +13,11 @@ export const dynamic = "force-dynamic";
  * origin off the public internet's CORS surface entirely (it has no CORS
  * support today) and means the browser never needs to know
  * `API_URL` exists. A thin pass-through: forward the body,
- * forward the response (success or error) verbatim, add nothing.
+ * forward the response (success or error) verbatim.
+ *
+ * The one thing it adds is the visitor's address, vouched for by the secret the
+ * two apps already share. Without it nutrition-staff sees only this server's
+ * address, rate-limits every visitor as one, and silently drops real leads.
  *
  * Joined via `joinUrl`, not `new URL(path, base)` — see fetch-public.ts's
  * doc comment for why the latter would silently drop
@@ -33,9 +37,15 @@ export async function POST(request: NextRequest) {
   const body = await request.text();
   const url = joinUrl(baseUrl, PublicApiRoute.CONSULTATION_REQUESTS_UPSTREAM);
 
+  const visitorIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip");
+  const secret = process.env.REVALIDATE_SECRET;
+
   const upstreamResponse = await fetch(url, {
     method: MethodType.POST,
-    headers: { "content-type": ContentType.JSON },
+    headers: {
+      "content-type": ContentType.JSON,
+      ...(visitorIp && secret ? { "x-visitor-ip": visitorIp, "x-proxy-secret": secret } : {}),
+    },
     body,
     cache: "no-store",
   });

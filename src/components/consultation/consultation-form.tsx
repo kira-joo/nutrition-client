@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { useTranslations } from "next-intl";
 import { FormInput, FormTextarea } from "@kira-joo/frontend-toolkit-tailwind/forms";
 import type { AppError } from "@kira-joo/frontend-toolkit-core";
+import { toLatinDigits } from "@/lib/lectures/format";
 import { useConsultationRequest } from "@/lib/mutations/use-consultation-request";
 import { ConsultationRequestIntent, type CreateConsultationRequestInput } from "@/lib/domain/consultation-request";
 import { Button } from "@/components/ui/button";
@@ -106,7 +107,7 @@ export function ConsultationForm({ doctorName, packageKey, packageName, whatsapp
 
     const body: CreateConsultationRequestInput = {
       name: values.name.trim(),
-      phone: values.phone.trim(),
+      phone: toLatinDigits(values.phone).trim(),
       email: values.email.trim() || undefined,
       message: values.message.trim() || undefined,
       intent: packageKey ? ConsultationRequestIntent.PACKAGE_INQUIRY : ConsultationRequestIntent.CONSULTATION,
@@ -203,7 +204,9 @@ export function ConsultationForm({ doctorName, packageKey, packageName, whatsapp
         type="tel"
         rules={{
           required: t("form.validation.phoneRequired"),
-          pattern: { value: /^[\d+\s-]{7,20}$/, message: t("form.validation.phoneInvalid") },
+          // Arabic keyboards type ٠١٢…٩, and this field's own placeholder does too.
+          validate: (value: string) =>
+            /^[\d+\s-]{7,20}$/.test(toLatinDigits(value).trim()) || t("form.validation.phoneInvalid"),
         }}
         disabled={submitting}
       />
